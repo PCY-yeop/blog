@@ -379,6 +379,7 @@
   function renderChecks() {
     const items = computeChecks();
     const open = items.filter((x) => x.type !== 'info' && !x.done).length;
+    $('#btnReviewPrompt').disabled = !state.draft?.sections.some((s) => s.body.trim());
     $('#checksCount').textContent = state.draft ? `남은 항목 ${open}개` : '';
     $('#publishChecks').innerHTML = !state.draft
       ? '<li class="empty-check">초안을 가져오면 확인할 항목이 여기에 표시됩니다.</li>'
@@ -393,6 +394,7 @@
   }
 
   function bindChecks() {
+    $('#btnReviewPrompt').addEventListener('click', () => onCopyPrompt(true));
     $('#publishChecks').addEventListener('change', (e) => {
       const d = state.draft; if (!d) return;
       const t = e.target;
@@ -587,7 +589,7 @@
   }
 
   // ───────── AI 요청문 복사 (채팅 Claude·GPT용)
-  function buildPrompt() {
+  function buildPrompt(review = false) {
     const i = state.input; const r = state.references;
     const v = (x) => String(x || '').trim();
     const rows = [['현장명', i.siteName], ['위치', i.location], ['평형', i.sizes], ['분양가·혜택', i.priceBenefits], ['입지', i.locationAdvantages], ['문의 방법', i.contact]]
@@ -600,8 +602,22 @@
       return `${head}\n${body}`;
     });
     const mats = r.materials.map((m) => `- ${m.fileName}${m.memo ? ` — ${m.memo}` : ''}`);
+    const draft = state.draft;
+    const reviewContext = review ? [
+      '[현재 편집본]',
+      `제목: ${draft.title}`,
+      ...draft.sections.map((s) => {
+        const n = photoIndex(s.photoSlot?.photoId);
+        return [s.heading.trim() && `## ${s.heading}`, s.body,
+          s.photoSlot && `[사진${n > 0 ? ` ${n}` : ''}: ${s.photoSlot.caption || '캡션 확인 필요'}]`].filter(Boolean).join('\n\n');
+      }),
+      `태그: ${draft.tags.join(', ')}`,
+      '[발행 전 확인 · 남은 항목]',
+      computeChecks().filter((item) => !item.done).map((item) => `- ${item.kind}: ${item.msg}`).join('\n') || '남은 항목 없음',
+    ].join('\n\n') : null;
     return [
-      '네이버 블로그에 올릴 아파트 분양 현장 소개 글을 써주세요.',
+      review ? '현재 편집본을 네이버 블로그 발행 전에 재검토하고, 초안 가져오기에 넣을 전체 수정본을 주세요.' : '네이버 블로그에 올릴 아파트 분양 현장 소개 글을 써주세요.',
+      review ? '사용자가 고친 제목과 표현은 필요한 부분만 수정합니다. 사진 위치와 번호를 유지하고 캡션을 점검합니다. 자동 점검은 단서로 보고 자료와 대조합니다. 확인할 항목에는 아직 해결되지 않은 사항만 남깁니다.' : null,
       '',
       '[근거와 출처]',
       '- 사실(가격, 일정, 세대수, 교통 시간, 혜택)은 현장 교육자료와 [현장 정보]를 우선 근거로 씁니다.',
@@ -612,8 +628,10 @@
       '[작성 규칙]',
       `- 읽기 쉬운 한국어 안내문 문체로 씁니다.${v(i.styleExample) ? ' [문체 예시]의 말투와 구성을 참고합니다.' : ''}`,
       '- 소제목으로 나눠 씁니다. 소제목 줄은 ## 로 시작합니다.',
+      '- 발행용 제목·본문·태그에는 외부 URL, PDF 링크, 마크다운 링크를 넣지 않습니다. 출처를 밝혀야 하면 자료명만 일반 텍스트로 적습니다.',
       `- 사진을 넣을 위치에는 [사진 번호: 캡션] 한 줄을 넣습니다. 번호를 모르면 [사진: 캡션]. (${photos})`,
       '',
+      reviewContext,
       '[답변 형식] 아래 네 부분을 이 순서로, 구분 줄(=== … ===)을 그대로 넣어 답해주세요.',
       '=== 제목 ===', '최종 제목 1줄 + 다른 후보 2줄 (한 줄에 하나)',
       '=== 본문 ===', '도입 문단, ## 소제목, 본문, [사진 1: 캡션] …',
@@ -629,9 +647,10 @@
     ].filter((x) => x !== null).join('\n').trim();
   }
 
-  async function onCopyPrompt() {
-    const ok = await writeClipboard('', buildPrompt());
-    toast(ok ? 'AI 요청문을 복사했습니다. 교육자료 파일과 함께 Claude·GPT 채팅에 붙여넣으세요.' : '복사하지 못했습니다. 브라우저 권한을 확인해 주세요.', !ok);
+  async function onCopyPrompt(review = false) {
+    const ok = await writeClipboard('', buildPrompt(review));
+    const label = review ? 'AI 재검토 요청문' : 'AI 요청문';
+    toast(ok ? `${label}을 복사했습니다. Claude·GPT 채팅에 붙여넣으세요.` : '복사하지 못했습니다. 브라우저 권한을 확인해 주세요.', !ok);
   }
 
   // ───────── 초안 가져오기 (AI 답변 한 번에 붙여넣기 → 미리보기 → 적용)
@@ -805,7 +824,7 @@
   }
 
   function bindImport() {
-    $('#btnPrompt').addEventListener('click', onCopyPrompt);
+    $('#btnPrompt').addEventListener('click', () => onCopyPrompt());
     $('#btnImportOpen').addEventListener('click', openImport);
     $('#importPreviewBtn').addEventListener('click', onImportPreview);
     $('#importApply').addEventListener('click', onImportApply);

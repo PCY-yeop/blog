@@ -49,6 +49,8 @@
     <aside class="col col-side" aria-label="발행 전 확인과 참고 자료">
       <section class="panel" aria-labelledby="checksHeading">
         <h3 id="checksHeading">발행 전 확인 <span id="checksCount" class="count"></span></h3>
+        <button id="btnReviewPrompt" class="review-action" type="button" aria-describedby="reviewPromptHelp" disabled>AI 재검토 요청문 복사</button>
+        <p id="reviewPromptHelp" class="review-help">현재 초안과 남은 확인 항목을 복사해 AI 채팅에서 검토받으세요.</p>
         <ul id="publishChecks" class="check-list" aria-label="발행 전 확인 목록"></ul>
         <div class="add-check">
           <input id="newCheck" type="text" placeholder="확인할 내용 추가" aria-label="확인할 항목 추가 입력">
