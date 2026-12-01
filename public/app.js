@@ -774,7 +774,7 @@
     if (over.length && !importPending) {
       importPending = true;
       const saved = '지금 초안의 ';
-      $('#importWarn').innerHTML = `<b>${saved}내용을 덮어씁니다.</b> 아래 항목이 바뀝니다. 계속하려면 ‘덮어쓰고 적용’을 한 번 더 누르세요.<ul>${over.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>답변에 없는 항목은 기존 내용을 그대로 둡니다. 서버 저장은 ‘저장하기’를 눌러야 반영됩니다.`;
+      $('#importWarn').innerHTML = `<b>${saved}내용을 덮어씁니다.</b> 아래 항목이 바뀝니다. 계속하려면 ‘덮어쓰고 적용’을 한 번 더 누르세요.<ul>${over.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>답변에 없는 항목은 기존 내용을 그대로 둡니다.`;
       $('#importWarn').hidden = false;
       $('#importApply').textContent = '덮어쓰고 적용';
       $('#importApply').setAttribute('aria-label', '덮어쓰고 적용');
@@ -801,7 +801,7 @@
     $('#importDialog').close();
     setView('edit');
     renderDraft(); markDirty(); renderChecks();
-    toast(`${done.join('·')}을(를) 적용했습니다. ‘저장하기’를 눌러 저장하세요.`);
+    toast(`${done.join('·')}을(를) 적용했습니다.`);
   }
 
   function bindImport() {
@@ -833,6 +833,11 @@
     $('#btnNew').addEventListener('click', onNew);
     $('#btnPreview').addEventListener('click', () => setView(view === 'preview' ? 'edit' : 'preview'));
     $$('[data-copy]').forEach((b) => b.addEventListener('click', () => onCopy(b.dataset.copy)));
+    window.addEventListener('beforeunload', (event) => {
+      if (!state.dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
   }
 
   init();
