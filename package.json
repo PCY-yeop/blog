@@ -1,0 +1,14 @@
+{
+  "name": "blog-draft-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "자료 입력 → AI 초안 → 검토·편집 → 저장 → 네이버 블로그용 복사 (프로토타입)",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

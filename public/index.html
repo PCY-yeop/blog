@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>블로그 초안 스튜디오</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- 상단: 초안 이름 · 저장 상태 · 저장하기 -->
+  <header class="topbar">
+    <div class="brand">블로그 초안 스튜디오</div>
+    <div class="top-right">
+      <label class="inline-label" for="draftName">초안 이름</label>
+      <input id="draftName" type="text" placeholder="비우면 제목·현장명 사용" aria-label="초안 이름">
+      <span id="saveStatus" class="save-status" role="status" aria-label="저장 상태">저장 안 됨</span>
+      <button id="btnSave" class="primary" aria-label="저장하기">저장하기 <kbd>Ctrl+S</kbd></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 왼쪽: 저장한 초안 -->
+    <nav class="col col-list" aria-label="저장한 초안">
+      <div class="col-head">
+        <h2>저장한 초안</h2>
+      </div>
+      <button id="btnNew" class="new-draft" aria-label="새 초안">+ 새 초안</button>
+      <ul id="draftList" class="draft-list" aria-label="저장한 초안 목록"></ul>
+    </nav>
+
+    <!-- 가운데: 블로그 초안 편집기 -->
+    <section class="col col-editor" aria-label="블로그 초안 편집기">
+      <div class="editor-head">
+        <h2>블로그 초안</h2>
+        <div class="actions">
+          <button id="btnPrompt" class="ghost" aria-label="AI 요청문 복사" title="현장 정보·참고 자료로 Claude·GPT 채팅에 붙여넣을 요청문을 복사합니다">AI 요청문 복사</button>
+          <button id="btnImportOpen" class="primary" aria-label="초안 가져오기">초안 가져오기</button>
+          <button id="btnPreview" class="ghost" aria-label="미리보기" aria-pressed="false">미리보기</button>
+        </div>
+      </div>
+
+      <div class="font-row" role="group" aria-label="글자 크기">
+        <span class="font-row-label">글자 크기</span>
+        <label>제목 <input id="fontTitle" type="number" min="12" max="60" step="1" aria-label="제목 글자 크기(px)"> px</label>
+        <label>소제목 <input id="fontHeading" type="number" min="12" max="48" step="1" aria-label="소제목 글자 크기(px)"> px</label>
+        <label>본문 <input id="fontBody" type="number" min="10" max="32" step="1" aria-label="본문 글자 크기(px)"> px</label>
+        <button id="btnFontReset" class="link" aria-label="글자 크기 기본값으로">기본값으로</button>
+      </div>
+
+      <div id="editorScroll" class="editor-scroll">
+        <div id="draftArea" class="draft-area"></div>
+        <div id="previewArea" class="preview-area" hidden aria-label="미리보기"></div>
+      </div>
+
+      <footer class="copy-bar" aria-label="복사">
+        <button data-copy="title" class="ghost" aria-label="제목 복사" disabled>제목 복사</button>
+        <button data-copy="body" class="ghost" aria-label="본문 복사" disabled>본문 복사</button>
+        <button data-copy="all" class="primary" aria-label="전체 복사" disabled>전체 복사</button>
+        <span class="copy-note">네이버 편집기 붙여넣기 후 서식 유지 여부는 미검증입니다. 발행은 직접 하세요.</span>
+      </footer>
+    </section>
+
+    <!-- 오른쪽: 발행 전 확인 · 참고 자료 · 사진 · 현장 정보 -->
+    <aside class="col col-side" aria-label="발행 전 확인과 참고 자료">
+      <section class="panel" aria-labelledby="checksHeading">
+        <h3 id="checksHeading">발행 전 확인 <span id="checksCount" class="count"></span></h3>
+        <ul id="publishChecks" class="check-list" aria-label="발행 전 확인 목록"></ul>
+        <div class="add-check">
+          <input id="newCheck" type="text" placeholder="확인할 내용 추가" aria-label="확인할 항목 추가 입력">
+          <button id="btnAddCheck" class="ghost small" aria-label="확인할 항목 추가">추가</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="refsHeading">
+        <h3 id="refsHeading">참고 자료</h3>
+        <p class="hint">참고 글은 사실 확인·구성 참고용입니다. 문장을 그대로 쓰지 않습니다.</p>
+
+        <h4>참고 블로그</h4>
+        <div class="ref-fetch">
+          <input id="refUrl" type="url" placeholder="https://blog.naver.com/…" aria-label="참고 블로그 URL">
+          <button id="btnRefFetch" class="ghost small" aria-label="참고 블로그 가져오기">가져오기</button>
+        </div>
+        <div id="refStatus" class="ref-status" role="status"></div>
+        <button id="btnRefPasteToggle" class="link" aria-label="본문 직접 붙여넣기" aria-expanded="false">본문 직접 붙여넣기</button>
+        <div id="refPasteForm" class="ref-paste" hidden>
+          <input id="refPasteUrl" type="url" placeholder="출처 URL" aria-label="직접 붙여넣을 글의 출처 URL">
+          <input id="refPasteTitle" type="text" placeholder="글 제목" aria-label="직접 붙여넣을 글 제목">
+          <textarea id="refPasteText" rows="6" placeholder="참고 글 본문을 붙여넣으세요" aria-label="직접 붙여넣을 글 본문"></textarea>
+          <button id="btnRefPasteAdd" class="ghost small" aria-label="붙여넣은 참고 글 추가">참고 글 추가</button>
+        </div>
+        <div id="refBlogList" class="ref-list" aria-label="참고 블로그 목록"></div>
+
+        <h4>현장 교육자료 <em>(원본은 AI 채팅에 직접 첨부)</em></h4>
+        <div class="mat-form">
+          <input id="matName" type="text" placeholder="파일명 (예: 현장교육_1차.pdf)" aria-label="교육자료 파일명">
+          <input id="matMemo" type="text" placeholder="출처 메모 (발행처·날짜·페이지)" aria-label="교육자료 출처 메모">
+          <button id="btnMatAdd" class="ghost small" aria-label="교육자료 추가">추가</button>
+        </div>
+        <ul id="matList" class="mat-list" aria-label="교육자료 목록"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="photosHeading">
+        <h3 id="photosHeading">사진</h3>
+        <label class="upload">
+          <input id="photoInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-label="사진 첨부">
+          사진 첨부 (여러 장 가능)
+        </label>
+        <div id="photoList" class="photo-list"></div>
+      </section>
+
+      <details id="siteInfo" class="panel site-info">
+        <summary>현장 정보 입력 <span class="hint">(필요할 때 펼치기)</span></summary>
+        <label class="field"><span>현장명</span><input data-field="siteName" type="text" aria-label="현장명"></label>
+        <label class="field"><span>위치</span><input data-field="location" type="text" aria-label="위치"></label>
+        <label class="field"><span>평형</span><textarea data-field="sizes" rows="3" aria-label="평형"></textarea></label>
+        <label class="field"><span>분양가 · 혜택</span><textarea data-field="priceBenefits" rows="3" aria-label="분양가와 혜택"></textarea></label>
+        <label class="field"><span>입지</span><textarea data-field="locationAdvantages" rows="3" aria-label="입지"></textarea></label>
+        <label class="field"><span>문의 방법</span><textarea data-field="contact" rows="2" aria-label="문의 방법"></textarea></label>
+        <label class="field"><span>기존 안내문 · 메모</span><textarea data-field="memo" rows="5" aria-label="기존 안내문과 메모"></textarea></label>
+        <label class="field"><span>문체 예시</span><textarea data-field="styleExample" rows="3" aria-label="문체 예시"></textarea></label>
+        <label class="field"><span>기타 참고 링크 (한 줄에 하나)</span><textarea data-field="links" rows="2" aria-label="기타 참고 링크"></textarea></label>
+        <div class="demo-box">
+          <span class="hint">데모 (실제 AI 아님)</span>
+          <button id="btnSample" class="link" aria-label="예시 자료 채우기 (데모)">예시 자료 채우기</button>
+          <button id="btnGenerate" class="link" aria-label="예시 초안 만들기 (데모)">예시 초안 만들기</button>
+        </div>
+      </details>
+    </aside>
+  </main>
+
+  <!-- 초안 가져오기: AI 답변을 한 번에 붙여넣고, 미리 본 뒤 적용 -->
+  <dialog id="importDialog" class="import-dialog" aria-labelledby="importHeading">
+    <h2 id="importHeading">초안 가져오기</h2>
+    <p class="hint">AI 답변 전체를 붙여넣고 ‘미리보기’로 확인한 뒤 ‘초안에 적용’을 누르세요.</p>
+    <details class="format-help">
+      <summary>붙여넣기 형식 보기</summary>
+<pre>=== 제목 ===
+첫 줄이 최종 제목, 다음 줄부터 후보
+=== 본문 ===
+도입 문단
+## 소제목
+본문 문단
+[사진 1: 캡션]   ← 첨부 사진 번호(선택)와 캡션
+=== 태그 ===
+태그1, 태그2, 태그3
+=== 확인할 항목 ===
+한 줄에 하나</pre>
+    </details>
+    <label class="field"><span>AI 답변</span>
+      <textarea id="importText" rows="14" aria-label="AI 답변 붙여넣기" placeholder="=== 제목 === 으로 시작하는 AI 답변을 붙여넣으세요"></textarea></label>
+    <div id="importPreview" class="import-preview" aria-label="가져오기 미리보기" hidden></div>
+    <div id="importWarn" class="import-warn" role="alert" hidden></div>
+    <div class="dialog-actions">
+      <button id="importPreviewBtn" class="ghost" type="button" aria-label="가져오기 미리보기">미리보기</button>
+      <span class="spacer"></span>
+      <button id="importCancel" class="ghost" type="button" aria-label="가져오기 취소">취소</button>
+      <button id="importApply" class="primary" type="button" aria-label="초안에 적용" disabled>초안에 적용</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
