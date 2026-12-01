@@ -1,9 +1,8 @@
 // 블로그 초안 스튜디오 - 프론트엔드 (프레임워크 없음)
-// 흐름: 참고 자료·현장 정보 정리 → (채팅 AI가 작성) → 초안 가져오기 → 편집·글자 크기 → 저장 → 복사 → 네이버에 직접 발행
+// 흐름: 참고 자료·현장 정보 정리 → (채팅 AI가 작성) → 초안 가져오기 → 편집·글자 크기 → 복사 → 네이버에 직접 발행
 (() => {
   'use strict';
 
-  const LS_KEY = 'blogStudio.working.v1';
   const INPUT_FIELDS = ['siteName', 'location', 'sizes', 'priceBenefits', 'locationAdvantages', 'contact', 'memo', 'styleExample', 'links'];
   const NEED_RE = /\[확인 필요[^\]]*\]/g;
   const DEFAULT_FONTS = { title: 28, heading: 20, body: 16 };
@@ -17,29 +16,13 @@
   // ───────── 상태
   const emptyInput = () => ({ siteName: '', location: '', sizes: '', priceBenefits: '', locationAdvantages: '', contact: '', memo: '', styleExample: '', links: '', photos: [] });
   const emptyRefs = () => ({ blogs: [], materials: [] });
-  const freshState = () => ({ id: null, name: '', input: emptyInput(), draft: null, references: emptyRefs(), fontSizes: { ...DEFAULT_FONTS }, dirty: false, savedAt: null });
+  const freshState = () => ({ input: emptyInput(), draft: null, references: emptyRefs(), fontSizes: { ...DEFAULT_FONTS }, dirty: false });
   let state = freshState();
   let view = 'edit'; // 'edit' | 'preview'
-  let draftListCache = [];
 
   // draft: { generator, titleCandidates[], title, titleLocked, sections[{key, heading, body, edited, imported, photoSlot:{photoId, caption}|null}],
   //          tags[], tagsEdited, checks[{message, done, source}], autoOk{key:true}, notes[] }
   // references: { blogs[{id, url, title, text, source:'fetched'|'pasted'|'unverified', finalUrl, fetchedAt, chars}], materials[{id, fileName, memo}] }
-
-  function normalizeState(s) {
-    const out = { ...freshState(), ...s };
-    out.input = { ...emptyInput(), ...(s.input || {}) };
-    out.references = { ...emptyRefs(), ...(s.references || {}) };
-    out.fontSizes = { ...DEFAULT_FONTS, ...(s.fontSizes || {}) };
-    if (out.draft) {
-      out.draft.checks = (out.draft.checks || []).map((c) => ({ message: c.message, done: !!c.done, source: c.source || 'import' }));
-      out.draft.autoOk = out.draft.autoOk || {};
-      out.draft.titleCandidates = out.draft.titleCandidates || [];
-      out.draft.tags = out.draft.tags || [];
-      out.draft.sections = out.draft.sections || [];
-    }
-    return out;
-  }
 
   // ───────── API · 공통
   async function api(method, url, body) {
@@ -61,25 +44,8 @@
   let checksTimer;
   function markDirty() {
     state.dirty = true;
-    renderSaveStatus();
-    persistLocal();
     clearTimeout(checksTimer);
     checksTimer = setTimeout(renderChecks, 250);
-    if (!state.id) renderDraftList();
-  }
-
-  function renderSaveStatus() {
-    const el = $('#saveStatus');
-    if (state.dirty) { el.textContent = state.id ? '수정됨 · 저장 필요' : '저장 안 됨'; el.className = 'save-status dirty'; }
-    else if (state.savedAt) { el.textContent = '저장됨 ' + new Date(state.savedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); el.className = 'save-status saved'; }
-    else { el.textContent = '저장 안 됨'; el.className = 'save-status'; }
-  }
-
-  // 브라우저 임시 백업 (새로고침 대비). 정식 저장은 서버.
-  let persistTimer;
-  function persistLocal() {
-    clearTimeout(persistTimer);
-    persistTimer = setTimeout(() => { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch { /* 무시 */ } }, 300);
   }
 
   // ───────── 글자 크기
@@ -123,6 +89,8 @@
       const btn = e.target.closest('[data-remove-photo]');
       if (!btn) return;
       const id = btn.dataset.removePhoto;
+      const photo = state.input.photos.find((p) => p.id === id);
+      if (photo) URL.revokeObjectURL(photo.url);
       state.input.photos = state.input.photos.filter((p) => p.id !== id);
       if (state.draft) state.draft.sections.forEach((s) => { if (s.photoSlot?.photoId === id) s.photoSlot.photoId = ''; });
       renderPhotos(); renderDraft(); markDirty();
@@ -131,23 +99,26 @@
 
   function fillInputs() {
     INPUT_FIELDS.forEach((f) => { const el = $(`[data-field="${f}"]`); if (el) el.value = state.input[f] || ''; });
-    $('#draftName').value = state.name || '';
     renderPhotos();
   }
 
-  async function onPhotos(e) {
+  function onPhotos(e) {
     const files = [...e.target.files];
     e.target.value = '';
     for (const file of files) {
-      if (file.size > 15 * 1024 * 1024) { toast(`${file.name}: 15MB 이하 사진만 올릴 수 있습니다`, true); continue; }
-      try {
-        const dataUrl = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(file); });
-        const { photo } = await api('POST', '/api/upload', { name: file.name, dataUrl });
-        state.input.photos.push(photo);
-      } catch (err) { toast(`${file.name}: ${err.message}`, true); }
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+        toast(`${file.name}: PNG, JPG, GIF, WebP 이미지만 첨부할 수 있습니다.`, true);
+        continue;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        toast(`${file.name}: 15MB 이하 사진만 첨부할 수 있습니다.`, true);
+        continue;
+      }
+      state.input.photos.push({ id: uid(), name: file.name, url: URL.createObjectURL(file) });
     }
     if (state.draft) autoAssignPhotos(state.draft);
-    renderPhotos(); renderDraft(); markDirty();
+    renderPhotos(); renderDraft();
+    if (files.length) markDirty();
   }
 
   function renderPhotos() {
@@ -802,7 +773,7 @@
     const over = describeOverwrite(p);
     if (over.length && !importPending) {
       importPending = true;
-      const saved = state.id ? `저장한 초안 ‘${esc(state.name || state.draft.title || '제목 없음')}’의 ` : '지금 초안의 ';
+      const saved = '지금 초안의 ';
       $('#importWarn').innerHTML = `<b>${saved}내용을 덮어씁니다.</b> 아래 항목이 바뀝니다. 계속하려면 ‘덮어쓰고 적용’을 한 번 더 누르세요.<ul>${over.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>답변에 없는 항목은 기존 내용을 그대로 둡니다. 서버 저장은 ‘저장하기’를 눌러야 반영됩니다.`;
       $('#importWarn').hidden = false;
       $('#importApply').textContent = '덮어쓰고 적용';
@@ -842,119 +813,26 @@
     $('#importText').addEventListener('input', () => { if (importParsed) resetImportState(); });
   }
 
-  // ───────── 저장한 초안 목록 · 저장 · 열기
-  function renderDraftList() {
-    const items = [];
-    if (!state.id && (state.draft || INPUT_FIELDS.some((f) => String(state.input[f] || '').trim()))) {
-      items.push(`<li><button class="active unsaved" aria-label="저장 안 된 초안 (지금 편집 중)" aria-current="true"><span class="dname">${esc(state.name || state.draft?.title || '새 초안')}</span><span class="dtime">저장 안 됨</span></button></li>`);
-    }
-    draftListCache.forEach((d) => {
-      const active = d.id === state.id;
-      items.push(`<li><button data-open-draft="${esc(d.id)}" class="${active ? 'active' : ''}" ${active ? 'aria-current="true"' : ''} aria-label="초안 열기: ${esc(d.name)}">
-        <span class="dname">${esc(d.name)}</span><span class="dtime">${new Date(d.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></button></li>`);
-    });
-    $('#draftList').innerHTML = items.join('') || '<li class="empty-list">저장한 초안이 없습니다.</li>';
-  }
-
-  async function refreshDraftList() {
-    try { draftListCache = (await api('GET', '/api/drafts')).drafts; } catch (err) { toast('초안 목록을 불러오지 못했습니다: ' + err.message, true); }
-    renderDraftList();
-  }
-
-  async function onSave() {
-    state.name = $('#draftName').value.trim();
-    const payload = { name: state.name || state.draft?.title || state.input.siteName || '제목 없는 초안', input: state.input, draft: state.draft, fontSizes: state.fontSizes, references: state.references };
-    try {
-      const { draft: rec } = state.id ? await api('PUT', `/api/drafts/${state.id}`, payload) : await api('POST', '/api/drafts', payload);
-      state.id = rec.id; state.savedAt = rec.updatedAt; state.dirty = false;
-      renderSaveStatus(); persistLocal();
-      await refreshDraftList();
-      toast(`‘${rec.name}’ 초안을 저장했습니다.`);
-    } catch (err) { toast('저장 실패: ' + err.message, true); }
-  }
-
-  async function openDraft(id) {
-    if (id === state.id && !state.dirty) return;
-    if (state.dirty && !confirm('저장하지 않은 변경이 있습니다. 다른 초안을 열면 지금 변경은 사라집니다. 계속할까요?')) return;
-    try {
-      const { draft: rec } = await api('GET', `/api/drafts/${id}`);
-      state = normalizeState({ id: rec.id, name: rec.name, input: rec.input, draft: rec.draft, references: rec.references, fontSizes: rec.fontSizes, dirty: false, savedAt: rec.updatedAt });
-      renderAll();
-      toast(`‘${rec.name}’ 초안을 열었습니다.`);
-    } catch (err) { toast('초안을 열지 못했습니다: ' + err.message, true); }
-  }
-
   function onNew() {
-    if (state.dirty && !confirm('저장하지 않은 변경이 있습니다. 새 초안을 시작할까요?')) return;
+    if (state.dirty && !confirm('현재 작업을 지우고 새 초안을 시작할까요?')) return;
+    state.input.photos.forEach((photo) => URL.revokeObjectURL(photo.url));
     state = freshState();
     setView('edit');
     renderAll();
   }
 
-  // ───────── 데모 (예시 생성기, 실제 AI 아님)
-  const SAMPLE = {
-    siteName: '한빛 리버파크 (예시)',
-    location: '경기도 가상시 한빛구 강변동 100',
-    sizes: '전용 59㎡ A타입 320세대\n전용 74㎡ B타입 280세대\n전용 84㎡ C타입 520세대',
-    priceBenefits: '84㎡ 기준 5억 2천만원대\n계약금 5% (1차 1천만원 정액제)\n중도금 60% 무이자\n발코니 확장 무상 제공',
-    locationAdvantages: '가상선 강변역 도보 약 7분 (분양사 안내 기준)\n단지 앞 초등학교 예정 부지\n강변 산책로, 대형마트 인접',
-    contact: '대표번호 1600-0000 (예시)\n견본주택: 가상시 한빛구 중앙로 50\n운영 시간 오전 10시 ~ 오후 6시',
-    memo: '한빛 리버파크는 지하 2층 ~ 지상 29층, 12개 동, 총 1,120세대 규모.\n특별공급 2026.12.15 / 1순위 2026.12.16 / 당첨자 발표 2026.12.23\n견본주택 오픈 2026.12.05\n※ 지난 홍보물에는 1,200세대 대단지로 표기됨',
-    styleExample: '',
-    links: '',
-  };
-
-  function onSample() {
-    const hasInput = INPUT_FIELDS.some((f) => String(state.input[f] || '').trim());
-    if (hasInput && !confirm('입력한 현장 정보를 예시 자료로 바꿀까요? (데모)')) return;
-    Object.assign(state.input, SAMPLE);
-    fillInputs(); markDirty();
-    toast('예시 자료를 채웠습니다 (데모).');
-  }
-
-  async function onDemoGenerate() {
-    if (state.draft && (state.draft.title || state.draft.sections.some((s) => s.body.trim())) && !confirm('지금 초안을 예시 초안(데모)으로 바꿀까요? 실제 AI가 아닌 예시 글입니다.')) return;
-    try {
-      const i = state.input;
-      const { draft: g } = await api('POST', '/api/generate', { input: { ...i, links: String(i.links || '').split(/\r?\n/).filter(Boolean), photos: i.photos.map((p) => ({ id: p.id, name: p.name })) }, variant: 0 });
-      state.draft = {
-        generator: 'mock', titleCandidates: g.titles, title: g.titles[0] || '', titleLocked: false,
-        sections: g.sections.map((s) => ({ key: s.key, heading: s.heading, body: s.body, edited: false, imported: false, photoSlot: s.photoSlot ? { photoId: '', caption: s.photoSlot.caption || '' } : null })),
-        tags: g.tags, tagsEdited: false, checks: g.checks.map((c) => ({ message: c.message, done: false, source: 'import' })), autoOk: {}, notes: g.notes || [],
-      };
-      autoAssignPhotos(state.draft);
-      renderDraft(); markDirty(); renderChecks();
-      toast('예시 초안을 만들었습니다 (데모, 실제 AI 아님).');
-    } catch (err) { toast('예시 초안 실패: ' + err.message, true); }
-  }
-
   // ───────── 시작
   function renderAll() {
-    applyFonts(); fillInputs(); renderDraft(); renderChecks(); renderRefs(); renderSaveStatus(); renderDraftList();
-  }
-
-  function restoreLocal() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
-      if (saved && saved.input) state = normalizeState(saved);
-    } catch { /* 무시 */ }
+    applyFonts(); fillInputs(); renderDraft(); renderChecks(); renderRefs();
   }
 
   function init() {
-    restoreLocal();
     bindInputs(); bindEditor(); bindChecks(); bindRefs(); bindImport(); bindFonts();
     renderAll();
-    refreshDraftList();
 
-    $('#btnSave').addEventListener('click', onSave);
     $('#btnNew').addEventListener('click', onNew);
     $('#btnPreview').addEventListener('click', () => setView(view === 'preview' ? 'edit' : 'preview'));
-    $('#btnSample').addEventListener('click', onSample);
-    $('#btnGenerate').addEventListener('click', onDemoGenerate);
-    $('#draftList').addEventListener('click', (e) => { const b = e.target.closest('[data-open-draft]'); if (b) openDraft(b.dataset.openDraft); });
-    $('#draftName').addEventListener('input', () => { state.name = $('#draftName').value; markDirty(); });
     $$('[data-copy]').forEach((b) => b.addEventListener('click', () => onCopy(b.dataset.copy)));
-    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); onSave(); } });
   }
 
   init();

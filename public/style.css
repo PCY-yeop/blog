@@ -47,28 +47,11 @@ kbd { font-size: 10px; opacity: .75; margin-left: 4px; }
 /* 상단 바 */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; font-size: 16px; }
-.top-right { display: flex; align-items: center; gap: 8px; }
-.top-right input { width: 220px; }
-.inline-label { font-size: 12px; color: var(--muted); }
-.save-status { font-size: 12px; color: var(--muted); min-width: 120px; text-align: right; }
-.save-status.dirty { color: var(--warn); }
-.save-status.saved { color: var(--brand-dark); }
 
-/* 3단 레이아웃: 목록 | 편집기(가장 넓게) | 확인·참고 */
-.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(560px, 1fr) 360px; }
+/* 편집기 | 확인·참고 */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(560px, 1fr) 360px; }
 .col { min-height: 0; overflow-y: auto; }
-.col-list { background: var(--panel); border-right: 1px solid var(--line); padding: 0 12px 20px; }
-.col-head { padding: 14px 4px 8px; }
-.col-head h2, .editor-head h2 { font-size: 15px; margin: 0; }
-.new-draft { width: 100%; margin-bottom: 10px; border-style: dashed; color: var(--brand-dark); font-weight: 600; }
-.draft-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.draft-list button { width: 100%; text-align: left; border: 1px solid transparent; background: none; padding: 8px 10px; white-space: normal; }
-.draft-list button:hover { background: #f6f7f9; border-color: var(--line); }
-.draft-list button.active { background: var(--brand-soft); border-color: var(--brand); }
-.draft-list .dname { display: block; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.draft-list .dtime { display: block; font-size: 11px; color: var(--muted); }
-.draft-list .unsaved .dtime { color: var(--warn); }
-.draft-list .empty-list { color: var(--muted); font-size: 12px; padding: 8px 4px; }
+.editor-head h2 { font-size: 15px; margin: 0; }
 
 /* 가운데 편집기 */
 .col-editor { display: flex; flex-direction: column; overflow: hidden; }
@@ -191,7 +174,6 @@ kbd { font-size: 10px; opacity: .75; margin-left: 4px; }
 .field > span { display: block; font-weight: 600; font-size: 12px; margin-bottom: 3px; }
 .field em { font-weight: 400; color: var(--muted); font-style: normal; }
 .site-info textarea, .site-info input { font-size: 12px; }
-.demo-box { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; border-top: 1px dashed var(--line); padding-top: 8px; }
 
 /* 가져오기 창 */
 .import-dialog { width: 820px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
