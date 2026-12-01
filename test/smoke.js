@@ -80,7 +80,7 @@ const { server } = require('../server');
       if (req.url === '/pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); return res.end('%PDF'); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(`<html><head><meta property="og:title" content="참고 글 &amp; 제목"><script>var x=1</script></head><body><nav>메뉴</nav>
-        <div class="se-main-container"><p>${longText}</p><p>두 번째 문단</p></div><div class="comment_area">댓글</div></body></html>`);
+        <div class="se-main-container"><p>${longText}</p><p>두 번째 문단</p></div><div id="post_footer_contents" class="post_footer_contents">푸터</div><div class="comment_area">댓글</div></body></html>`);
     });
     await new Promise((ok) => page.listen(0, '127.0.0.1', ok));
     const pport = page.address().port;
@@ -91,6 +91,8 @@ const { server } = require('../server');
       assert.strictEqual(r.data.reference.title, '참고 글 & 제목');
       assert.ok(r.data.reference.text.includes('두 번째 문단'));
       assert.ok(!r.data.reference.text.includes('댓글') && !r.data.reference.text.includes('var x'));
+      assert.ok(!/[<>]|post_footer|푸터/.test(r.data.reference.text), `본문 끝 태그 조각: ${r.data.reference.text.slice(-80)}`);
+      assert.ok(r.data.reference.text.endsWith('두 번째 문단'));
       for (const p of ['/to-localhost', '/to-private', '/to-loopback-other-port']) {
         r = await call('POST', '/api/reference/fetch', { url: `http://127.0.0.1:${pport}${p}` });
         assert.strictEqual(r.status, 422, `리디렉션 차단되어야 함: ${p}`);
