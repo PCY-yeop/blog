@@ -7,7 +7,7 @@
 ## 2026-12-01 · Claude · 편집기 중심 재배치 · 가져오기 미리보기 · 참고 자료 · 글자 크기 · GitHub
 
 - 실행: `cd C:\blog` → `npm start` → http://localhost:3100 / `npm test`
-- GitHub: https://github.com/PCY-yeop/blog · 커밋 `COMMIT_PLACEHOLDER` (main)
+- GitHub: https://github.com/PCY-yeop/blog · 커밋 [`dce6d4d`](https://github.com/PCY-yeop/blog/commit/dce6d4d) (main, 소스·문서만. `data/`·`.env`·`.claude/` 제외)
 - 디자인: 요청에 적힌 PC 목업 이미지가 첨부되지 않아, 글로 적힌 배치(왼쪽 목록 / 가운데 편집기 / 오른쪽 확인·참고)를 기준으로 만듦. 목업을 받으면 간격·색 맞춤 필요.
 
 ### 변경
