@@ -1,65 +1,50 @@
 // 서버 API 스모크 테스트: node test/smoke.js
-// 임시 데이터 폴더를 써서 실제 data/ 는 건드리지 않는다.
-const os = require('os');
-const fs = require('fs');
-const path = require('path');
+// 저장 기능은 없다. 화면 파일, 참고 글 API의 출처·주소 검사를 확인한다.
 const assert = require('assert');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-smoke-'));
-process.env.DATA_DIR = tmp;
-process.env.GENERATOR = 'mock';
 const { server } = require('../server');
 
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (method, url, body) => {
-    const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Origin: base, 'Sec-Fetch-Site': 'same-origin' }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() };
   };
   try {
-    // 1) 빈 입력으로도 생성 가능 + 확인 필요 표시
-    let r = await call('POST', '/api/generate', { input: {} });
-    assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.data.draft.titles.length, 3);
-    assert.ok(r.data.draft.checks.some((c) => c.field === 'priceBenefits'));
-    assert.ok(r.data.draft.sections.find((s) => s.key === 'price').body.includes('[확인 필요'));
+    // 1) 화면 파일 + 보안 헤더
+    let res = await fetch(base + '/');
+    assert.strictEqual(res.status, 200);
+    assert.ok((await res.text()).includes('블로그 초안 스튜디오'));
+    assert.strictEqual(res.headers.get('x-content-type-options'), 'nosniff');
+    res = await fetch(base + '/app.js');
+    assert.strictEqual(res.status, 200);
 
-    // 2) 세대수 불일치 감지, 링크 미사용 표시
-    r = await call('POST', '/api/generate', { input: { siteName: '테스트', memo: '총 1,120세대\n1,200세대 대단지', links: ['https://example.com'] } });
-    assert.ok(r.data.draft.checks.some((c) => c.field === 'households' && c.message.includes('다릅니다')));
-    assert.ok(r.data.draft.checks.some((c) => c.field === 'links'));
+    // 2) 경로 조작 차단, 없어진 저장·생성 API
+    res = await fetch(base + '/..%2F..%2Fserver.js');
+    assert.notStrictEqual(res.status, 200);
+    let r = await call('POST', '/api/drafts', { name: 'x' });
+    assert.strictEqual(r.status, 404);
+    r = await call('POST', '/api/generate', { input: {} });
+    assert.strictEqual(r.status, 404);
 
-    // 2-1) 평형별 세대수는 총세대수 불일치로 보지 않음
-    r = await call('POST', '/api/generate', { input: { sizes: '전용 59㎡ 320세대\n전용 84㎡ 520세대', memo: '총 1,120세대 규모' } });
-    assert.ok(!r.data.draft.checks.some((c) => c.field === 'households'));
-    assert.ok(r.data.draft.sections.find((s) => s.key === 'overview').body.includes('1,120세대'));
-
-    // 3) 저장 → 목록 → 열기 → 수정 저장
-    r = await call('POST', '/api/drafts', { name: '스모크', input: { siteName: '테스트' }, draft: { title: 'A' } });
-    const id = r.data.draft.id;
-    r = await call('GET', '/api/drafts');
-    assert.ok(r.data.drafts.some((d) => d.id === id));
-    r = await call('PUT', `/api/drafts/${id}`, { name: '스모크', input: { siteName: '테스트' }, draft: { title: 'B' } });
-    r = await call('GET', `/api/drafts/${id}`);
-    assert.strictEqual(r.data.draft.draft.title, 'B');
-
-    // 4) 사진 업로드 (1x1 png)
-    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    r = await call('POST', '/api/upload', { name: 'a.png', dataUrl: png });
-    assert.strictEqual(r.status, 200);
-    const img = await fetch(base + r.data.photo.url);
-    assert.strictEqual(img.status, 200);
-
-    // 5) 경로 조작 차단
-    r = await call('GET', '/api/drafts/..%2F..%2Fserver');
-    assert.notStrictEqual(r.status, 200);
-
-    // 6) 저장 시 글자 크기·참고 자료도 함께 저장
-    r = await call('POST', '/api/drafts', { name: '글자', input: {}, draft: null, fontSizes: { title: 30, heading: 22, body: 17 }, references: { blogs: [{ id: 'b1', url: 'https://example.com', title: 't', text: 'x', source: 'pasted' }], materials: [] } });
-    r = await call('GET', `/api/drafts/${r.data.draft.id}`);
-    assert.strictEqual(r.data.draft.fontSizes.body, 17);
-    assert.strictEqual(r.data.draft.references.blogs[0].source, 'pasted');
+    // 3) 참고 글 API: 다른 사이트·출처 없는 요청·JSON 아닌 요청은 거부
+    const raw = (headers) => fetch(base + '/api/reference/fetch', { method: 'POST', headers, body: JSON.stringify({ url: 'https://example.com/' }) })
+      .then(async (x) => ({ status: x.status, data: await x.json() }));
+    r = await raw({ 'Content-Type': 'application/json' });
+    assert.strictEqual(r.status, 403); assert.strictEqual(r.data.code, 'FORBIDDEN_ORIGIN');
+    r = await raw({ 'Content-Type': 'application/json', Origin: 'https://evil.example' });
+    assert.strictEqual(r.status, 403);
+    r = await raw({ 'Content-Type': 'application/json', Origin: base, 'Sec-Fetch-Site': 'cross-site' });
+    assert.strictEqual(r.status, 403);
+    r = await raw({ 'Content-Type': 'text/plain', Origin: base });
+    assert.strictEqual(r.status, 415);
+    r = await raw({ 'Content-Type': 'application/json', Origin: base });
+    assert.notStrictEqual(r.status, 403);
+    r = await call('POST', '/api/reference/fetch', { url: 'https://example.com/' + 'a'.repeat(2100) });
+    assert.strictEqual(r.status, 422); assert.strictEqual(r.data.code, 'BAD_URL');
+    r = await call('GET', '/api/reference/fetch');
+    assert.strictEqual(r.status, 405);
 
     // 7) 참고 URL 가져오기: 내부·사설 주소 차단
     for (const bad of ['http://localhost/', 'http://127.0.0.1/', 'http://10.1.2.3/', 'http://192.168.0.1/', 'http://169.254.169.254/latest/meta-data',
@@ -120,6 +105,5 @@ const { server } = require('../server');
     process.exitCode = 1;
   } finally {
     server.close();
-    fs.rmSync(tmp, { recursive: true, force: true });
   }
 })();
